@@ -1,0 +1,347 @@
+<?xml version="1.0"?>
+<!--
+  Robotaksi araci (Ignition Gazebo Fortress / ROS 2 Humble)
+
+  Cerceveler (REP-103): X ileri, Y sol, Z yukari
+    base_link : arka aks merkezi (teker merkezi yuksekliginde)
+
+  Olculer ~/gazebo_things STL dosyalarindan alindi. Gercek aractan farkli olan
+  degerleri (aks mesafesi, iz genisligi, yerden yukseklik, kutle, sensor
+  konumlari) asagidaki xacro:property satirlarindan degistirebilirsin.
+-->
+<robot name="robotaksi" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:property name="PI" value="3.14159265359"/>
+  <xacro:property name="mesh_dir" value="file://$(find robotaksi_sim)/meshes"/>
+
+  <!-- ===== Kabuk (STL: 2.13 x 1.20 x 1.06 m) ===== -->
+  <xacro:property name="body_len" value="2.13"/>
+  <xacro:property name="body_wid" value="1.20"/>
+  <xacro:property name="body_hgt" value="1.06"/>
+  <xacro:property name="ground_clearance" value="0.15"/>   <!-- kabuk alti - zemin -->
+  <xacro:property name="body_mass" value="250.0"/>
+
+  <!-- ===== Tekerler (STL: O520 x 130 mm) ===== -->
+  <xacro:property name="wheel_radius" value="0.26"/>
+  <xacro:property name="wheel_width" value="0.13"/>
+  <xacro:property name="wheel_mass" value="8.0"/>
+  <xacro:property name="wheel_base" value="1.50"/>         <!-- on aks - arka aks -->
+  <xacro:property name="track" value="1.38"/>              <!-- sol teker - sag teker merkezleri -->
+  <xacro:property name="steer_limit" value="0.55"/>        <!-- rad (~31 derece) -->
+
+  <!-- Kabugun base_link'e gore konumu (aks mesafesinin ortasina ortalanmis) -->
+  <xacro:property name="body_x" value="${wheel_base / 2}"/>
+  <xacro:property name="body_z" value="${ground_clearance - wheel_radius}"/>
+  <xacro:property name="roof_z" value="${body_z + body_hgt}"/>
+
+  <!-- ===== Sensor konumlari (base_link'e gore) ===== -->
+  <xacro:property name="lidar_x" value="${body_x - 0.30}"/>
+  <xacro:property name="lidar_z" value="${roof_z + 0.025}"/>
+  <!-- ZED: gercek aractaki gibi tavana metal ayakla bagli. zed_x/zed_z = ayagin tavana
+       baglandigi nokta (tavanin on kenari kabuk STL'inde x=+0.04; ayak 7 cm geride,
+       lensler kenarin hemen gerisinde). Ayak uzunlugu ve egim asagidaki zed2 satirinda. -->
+  <xacro:property name="zed_x" value="${body_x - 0.03}"/>
+  <xacro:property name="zed_z" value="${roof_z}"/>
+
+  <!-- ===== Yardimci makrolar ===== -->
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0"
+             iyy="${m*(x*x+z*z)/12}" iyz="0"
+             izz="${m*(x*x+y*y)/12}"/>
+  </xacro:macro>
+
+  <xacro:macro name="cyl_y_inertia" params="m r h">
+    <!-- ekseni Y olan silindir -->
+    <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0"
+             iyy="${m*r*r/2}" iyz="0"
+             izz="${m*(3*r*r+h*h)/12}"/>
+  </xacro:macro>
+
+  <material name="kabuk_rengi"><color rgba="0.95 0.95 0.95 1"/></material>
+  <material name="lastik"><color rgba="0.08 0.08 0.08 1"/></material>
+  <material name="sensor_siyah"><color rgba="0.1 0.1 0.12 1"/></material>
+
+  <!-- ===================== GOVDE ===================== -->
+  <link name="base_link"/>
+
+  <joint name="chassis_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="chassis"/>
+    <origin xyz="${body_x} 0 ${body_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- chassis cercevesi: kabugun alt yuzeyinin merkezi -->
+  <link name="chassis">
+    <visual>
+      <geometry><mesh filename="${mesh_dir}/kabuk.stl"/></geometry>
+      <material name="kabuk_rengi"/>
+    </visual>
+    <!-- Carpisma: basit kutular (alt govde + kabin) -->
+    <collision name="chassis_alt">
+      <origin xyz="0 0 0.285" rpy="0 0 0"/>
+      <geometry><box size="${body_len} ${body_wid} 0.57"/></geometry>
+    </collision>
+    <collision name="chassis_kabin">
+      <origin xyz="-0.30 0 0.815" rpy="0 0 0"/>
+      <geometry><box size="1.30 ${body_wid} 0.49"/></geometry>
+    </collision>
+    <inertial>
+      <!-- agirlik merkezi alcakta (batarya, sasi) -->
+      <origin xyz="0 0 0.30" rpy="0 0 0"/>
+      <mass value="${body_mass}"/>
+      <xacro:box_inertia m="${body_mass}" x="${body_len}" y="${body_wid}" z="0.6"/>
+    </inertial>
+  </link>
+
+  <!-- ===================== TEKERLER ===================== -->
+  <!-- Teker linki. side: 1 = sol, -1 = sag. Mesh'te jant gobegi -Y'de; sol tekerde 180 derece cevrilir. -->
+  <xacro:macro name="wheel_link" params="name mesh side">
+    <link name="${name}">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 ${PI if side == 1 else 0}"/>
+        <geometry><mesh filename="${mesh_dir}/${mesh}"/></geometry>
+        <material name="lastik"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${wheel_mass}"/>
+        <xacro:cyl_y_inertia m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}"/>
+      </inertial>
+    </link>
+    <gazebo reference="${name}">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- Arka (cekis) tekerleri -->
+  <xacro:macro name="rear_wheel" params="prefix side">
+    <xacro:wheel_link name="${prefix}_rear_wheel" mesh="arka_teker.stl" side="${side}"/>
+    <joint name="${prefix}_rear_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${prefix}_rear_wheel"/>
+      <origin xyz="0 ${side * track / 2} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.1" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- On (direksiyonlu) tekerler: base_link -> steering (Z ekseni) -> wheel (Y ekseni) -->
+  <xacro:macro name="front_wheel" params="prefix side">
+    <link name="${prefix}_steering">
+      <inertial>
+        <mass value="1.0"/>
+        <inertia ixx="0.005" ixy="0" ixz="0" iyy="0.005" iyz="0" izz="0.005"/>
+      </inertial>
+    </link>
+    <joint name="${prefix}_steering_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="${prefix}_steering"/>
+      <origin xyz="${wheel_base} ${side * track / 2} 0" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-steer_limit}" upper="${steer_limit}" effort="500" velocity="2.0"/>
+      <dynamics damping="1.0" friction="0.0"/>
+    </joint>
+
+    <xacro:wheel_link name="${prefix}_front_wheel" mesh="on_teker.stl" side="${side}"/>
+    <joint name="${prefix}_front_wheel_joint" type="continuous">
+      <parent link="${prefix}_steering"/>
+      <child link="${prefix}_front_wheel"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.1" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:rear_wheel prefix="left" side="1"/>
+  <xacro:rear_wheel prefix="right" side="-1"/>
+  <xacro:front_wheel prefix="left" side="1"/>
+  <xacro:front_wheel prefix="right" side="-1"/>
+
+  <!-- ===================== SENSORLER ===================== -->
+
+  <!-- Lidar (STL: O120 x 50 mm) -> 16 kanalli 3B lidar -->
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="${lidar_x} 0 ${lidar_z}" rpy="0 0 0"/>
+  </joint>
+  <link name="lidar_link">
+    <visual>
+      <geometry><mesh filename="${mesh_dir}/lidar.stl"/></geometry>
+      <material name="sensor_siyah"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.06" length="0.05"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.8"/>
+      <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.0015"/>
+    </inertial>
+  </link>
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>lidar</topic>
+      <ignition_frame_id>lidar_link</ignition_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>900</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>16</samples>
+            <resolution>1</resolution>
+            <min_angle>-0.2618</min_angle>
+            <max_angle>0.2618</max_angle>
+          </vertical>
+        </scan>
+        <!-- min 0.8 m: tavana carpan isinlari filtreler -->
+        <range>
+          <min>0.8</min>
+          <max>100.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ZED 2 stereo kamera (STL: 380 x 100 x 40 mm), tavanin on kenarinda.
+       Ayrintilar ve topic/frame isimleri: urdf/zed2.urdf.xacro -->
+  <xacro:include filename="$(find robotaksi_sim)/urdf/zed2.urdf.xacro"/>
+  <!-- tilt: asagi egim (radyan, 0.262 = 15 derece). mast: ayak uzunlugu (metre, tavan -> kamera alti).
+       15 derece + 15 cm'de goruntu gercek aractaki serit ROI'sine oturuyor (kaput centige denk geliyor).
+       35 derecede goruntunun alt yarisini kaput kaplar.
+       Simulasyon acilinca kamera bu degerlere gelir; calisirken kaydirmali pencereyle
+       degistirmek icin: ros2 run robotaksi_sim kamera_aci_ayar.py -->
+  <xacro:zed2 parent="base_link" xyz="${zed_x} 0 ${zed_z}" tilt="0.262" mast="0.15" mesh="${mesh_dir}/zed.stl"/>
+
+  <!-- ZED 2 (ikinci kamera, tabela algilama): gercek aractaki /zed_left_image_raw_2 kamerasinin
+       karsiligi. Tavanin on kenarinda, kisa bir ayakla, sabit ve ileri bakar.
+       Sadece sol RGB-D (renkli + derinlik) simule edilir; tabela dugumu bunlari kullaniyor.
+       ROS topic'leri: /zed_2/zed_node/rgb/image_rect_color, /zed_2/zed_node/depth/depth_registered -->
+  <xacro:property name="zed2b_x" value="${body_x + 0.04}"/>   <!-- govde merkezi; lens 5 cm onde -->
+  <xacro:property name="zed2b_z" value="${roof_z + 0.06}"/>
+  <xacro:property name="zed2b_tilt" value="0.0"/>
+  <joint name="zed_2_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="zed_2_camera_link"/>
+    <origin xyz="${zed2b_x} 0 ${zed2b_z}" rpy="0 ${zed2b_tilt} 0"/>
+  </joint>
+  <link name="zed_2_camera_link">
+    <visual>
+      <geometry><mesh filename="${mesh_dir}/zed.stl"/></geometry>
+      <material name="sensor_siyah"/>
+    </visual>
+    <visual>   <!-- kisa ayak -->
+      <origin xyz="0 0 -0.03" rpy="0 0 0"/>
+      <geometry><box size="0.04 0.04 0.03"/></geometry>
+      <material name="metal_ayak_2"><color rgba="0.55 0.56 0.58 1"/></material>
+    </visual>
+    <inertial>
+      <mass value="0.17"/>
+      <inertia ixx="0.0002" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0002"/>
+    </inertial>
+  </link>
+  <joint name="zed_2_left_camera_joint" type="fixed">
+    <parent link="zed_2_camera_link"/>
+    <child link="zed_2_left_camera_frame"/>
+    <origin xyz="0.05 0.06 0" rpy="0 0 0"/>
+  </joint>
+  <link name="zed_2_left_camera_frame"/>
+  <joint name="zed_2_left_camera_optical_joint" type="fixed">
+    <parent link="zed_2_left_camera_frame"/>
+    <child link="zed_2_left_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-PI/2} 0 ${-PI/2}"/>
+  </joint>
+  <link name="zed_2_left_camera_optical_frame"/>
+  <gazebo reference="zed_2_left_camera_frame">
+    <sensor name="zed_2_left" type="rgbd_camera">
+      <topic>zed_2/left</topic>
+      <ignition_frame_id>zed_2_left_camera_optical_frame</ignition_frame_id>
+      <update_rate>15</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <camera>
+        <horizontal_fov>1.7605</horizontal_fov>
+        <image><width>1280</width><height>720</height><format>R8G8B8</format></image>
+        <clip><near>0.1</near><far>100.0</far></clip>
+        <depth_camera><clip><near>0.3</near><far>20.0</far></clip></depth_camera>
+        <noise><type>gaussian</type><mean>0.0</mean><stddev>0.007</stddev></noise>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <!-- IMU -->
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="${body_x} 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link"/>
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <topic>imu</topic>
+      <ignition_frame_id>imu_link</ignition_frame_id>
+      <update_rate>100</update_rate>
+      <always_on>true</always_on>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================== GAZEBO EKLENTILERI ===================== -->
+  <gazebo>
+    <!-- Ackermann surus: /cmd_vel (Twist) dinler, /odom ve /tf (odom -> base_link) yayinlar -->
+    <plugin filename="ignition-gazebo-ackermann-steering-system"
+            name="ignition::gazebo::systems::AckermannSteering">
+      <left_joint>left_rear_wheel_joint</left_joint>
+      <right_joint>right_rear_wheel_joint</right_joint>
+      <left_steering_joint>left_steering_joint</left_steering_joint>
+      <right_steering_joint>right_steering_joint</right_steering_joint>
+      <kingpin_width>${track}</kingpin_width>
+      <steering_limit>${steer_limit}</steering_limit>
+      <wheel_base>${wheel_base}</wheel_base>
+      <wheel_separation>${track}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+      <min_velocity>-3.0</min_velocity>
+      <max_velocity>6.0</max_velocity>
+      <min_acceleration>-3.0</min_acceleration>
+      <max_acceleration>2.0</max_acceleration>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      <tf_topic>/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <odom_publish_frequency>50</odom_publish_frequency>
+    </plugin>
+
+    <!-- Aracin dunya cercevesindeki gercek konumu -> /ground_truth/odom (frame: map).
+         Simulasyonda kusursuz GPS + yon yerine kullanilir; gercek aracta GPS + IMU'dan gelecek. -->
+    <plugin filename="ignition-gazebo-odometry-publisher-system"
+            name="ignition::gazebo::systems::OdometryPublisher">
+      <odom_topic>/ground_truth/odom</odom_topic>
+      <odom_frame>map</odom_frame>
+      <robot_base_frame>base_link</robot_base_frame>
+      <tf_topic>/ground_truth/tf</tf_topic>
+      <odom_publish_frequency>30</odom_publish_frequency>
+      <dimensions>2</dimensions>
+    </plugin>
+
+    <!-- Teker/direksiyon eklem durumlari -> /joint_states (robot_state_publisher icin) -->
+    <plugin filename="ignition-gazebo-joint-state-publisher-system"
+            name="ignition::gazebo::systems::JointStatePublisher"/>
+  </gazebo>
+
+</robot>

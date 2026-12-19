@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Beyaz plastik yol bariyeri (duba). Orijin: taban merkezi, uzun eksen X. tools/generate_barriers.py ile uretilir. -->
+<sdf version="1.8">
+  <model name="duba_beyaz">
+    <static>true</static>
+    <link name="link">
+      <visual name="visual">
+        <geometry><mesh><uri>model://duba_beyaz/meshes/duba.stl</uri></mesh></geometry>
+        <material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.96 0.96 0.96 1</diffuse><specular>0.3 0.3 0.3 1</specular></material>
+      </visual>
+      <collision name="collision">
+        <pose>0 0 0.4 0 0 0</pose>
+        <geometry><box><size>1.8 0.45 0.8</size></box></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>

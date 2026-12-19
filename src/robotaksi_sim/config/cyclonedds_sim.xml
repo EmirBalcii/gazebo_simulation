@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- robotaksi simulasyonu icin: kamera_paket/config/cyclonedds.xml'in kopyasi +
+     katilimci sinirinin yukseltilmesi (Discovery). Simulasyon + otonom dugumler
+     birlikte ~12 ROS sureci acar; varsayilan sinir ~10.
+
+     Asil dosyanin aciklamasi:
+     Buyuk kamera goruntuleri icin CycloneDDS ayari.
+     ~/.bashrc'de zaten var: RMW_IMPLEMENTATION=rmw_cyclonedds_cpp, ROS_LOCALHOST_ONLY=1
+     Ekleyin:
+       export CYCLONEDDS_URI=file://$HOME/ros2project/src/kamera_paket/config/cyclonedds.xml
+     Kernel UDP tamponunu buyutun (bir kez, sudo) - asil hizlanma bundan gelir:
+       sudo sysctl -w net.core.rmem_max=2147483647
+       echo 'net.core.rmem_max=2147483647' | sudo tee /etc/sysctl.d/10-cyclone-max.conf
+     Sonra asagidaki SocketReceiveBufferSize satirini yorumdan cikarin. -->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain Id="any">
+    <General>
+      <MaxMessageSize>65500B</MaxMessageSize>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
+    </Discovery>
+    <Internal>
+      <SocketReceiveBufferSize min="10MB"/>
+      <Watermarks><WhcHigh>500kB</WhcHigh></Watermarks>
+    </Internal>
+  </Domain>
+</CycloneDDS>

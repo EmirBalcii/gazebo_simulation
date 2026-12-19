@@ -1,0 +1,88 @@
+<?xml version="1.0"?>
+<!--
+  3 lambali arac sinyal kafasi (O200 mm lensler, Turkiye tipi siyah govde, beyaz kenarli arka plaka)
+  Cerceve: orijin = arka plakanin montaj yuzu (direge/kola temas eden yuz)
+           lambalar -Y yonune bakar, Z yukari
+  "*_on" gorselleri trafik isigi eklentisi (robotaksi_sim::TrafficLight) tarafindan
+  sonukken +Y yonunde govdenin icine saklanir.
+-->
+<sdf version="1.8">
+  <model name="sinyal_basi">
+    <static>true</static>
+    <link name="kafa">
+      <visual name="plaka_kenar">
+        <pose>0 -0.003 0 0 0 0</pose>
+        <geometry><box><size>0.50 0.006 1.04</size></box></geometry>
+        <material><ambient>0.9 0.9 0.9 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="plaka">
+        <pose>0 -0.009 0 0 0 0</pose>
+        <geometry><box><size>0.46 0.008 1.00</size></box></geometry>
+        <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="govde">
+        <pose>0 -0.12 0 0 0 0</pose>
+        <geometry><box><size>0.32 0.22 0.86</size></box></geometry>
+        <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="red_lens">
+        <pose>0 -0.234 0.27 1.5708 0 0</pose>
+        <cast_shadows>true</cast_shadows>
+        <geometry><cylinder><radius>0.1</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>0.22 0.02 0.02 1</ambient><diffuse>0.22 0.02 0.02 1</diffuse><specular>0.3 0.3 0.3 1</specular><emissive>0 0 0 1</emissive></material>
+      </visual>
+      <visual name="red_on">
+        <pose>0 -0.241 0.27 1.5708 0 0</pose>
+        <cast_shadows>false</cast_shadows>
+        <geometry><cylinder><radius>0.1</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>1.0 0.06 0.03 1</ambient><diffuse>1.0 0.06 0.03 1</diffuse><specular>0 0 0 1</specular><emissive>1.0 0.06 0.03 1</emissive></material>
+      </visual>
+      <visual name="red_siperlik">
+        <cast_shadows>false</cast_shadows>
+        <pose>0 -0.31 0.385 0 0 0</pose>
+        <geometry><box><size>0.24 0.16 0.012</size></box></geometry>
+        <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="yellow_lens">
+        <pose>0 -0.234 0.0 1.5708 0 0</pose>
+        <cast_shadows>true</cast_shadows>
+        <geometry><cylinder><radius>0.1</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>0.25 0.17 0.00 1</ambient><diffuse>0.25 0.17 0.00 1</diffuse><specular>0.3 0.3 0.3 1</specular><emissive>0 0 0 1</emissive></material>
+      </visual>
+      <visual name="yellow_on">
+        <pose>0 -0.241 0.0 1.5708 0 0</pose>
+        <cast_shadows>false</cast_shadows>
+        <geometry><cylinder><radius>0.1</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>1.0 0.72 0.00 1</ambient><diffuse>1.0 0.72 0.00 1</diffuse><specular>0 0 0 1</specular><emissive>1.0 0.72 0.00 1</emissive></material>
+      </visual>
+      <visual name="yellow_siperlik">
+        <cast_shadows>false</cast_shadows>
+        <pose>0 -0.31 0.115 0 0 0</pose>
+        <geometry><box><size>0.24 0.16 0.012</size></box></geometry>
+        <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="green_lens">
+        <pose>0 -0.234 -0.27 1.5708 0 0</pose>
+        <cast_shadows>true</cast_shadows>
+        <geometry><cylinder><radius>0.1</radius><length>0.008</length></cylinder></geometry>
+        <material><ambient>0.00 0.14 0.06 1</ambient><diffuse>0.00 0.14 0.06 1</diffuse><specular>0.3 0.3 0.3 1</specular><emissive>0 0 0 1</emissive></material>
+      </visual>
+      <visual name="green_on">
+        <pose>0 -0.241 -0.27 1.5708 0 0</pose>
+        <cast_shadows>false</cast_shadows>
+        <geometry><cylinder><radius>0.1</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>0.05 1.0 0.25 1</ambient><diffuse>0.05 1.0 0.25 1</diffuse><specular>0 0 0 1</specular><emissive>0.05 1.0 0.25 1</emissive></material>
+      </visual>
+      <visual name="green_siperlik">
+        <cast_shadows>false</cast_shadows>
+        <pose>0 -0.31 -0.155 0 0 0</pose>
+        <geometry><box><size>0.24 0.16 0.012</size></box></geometry>
+        <material><ambient>0.03 0.03 0.03 1</ambient><diffuse>0.05 0.05 0.05 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <collision name="collision">
+        <pose>0 -0.12 0 0 0 0</pose>
+        <geometry><box><size>0.32 0.22 0.86</size></box></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>

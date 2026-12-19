@@ -1,0 +1,334 @@
+<?xml version="1.0"?>
+<!--
+  Robotaksi parkur dunyasi (Ignition Gazebo Fortress / ROS 2 Humble)
+
+  Parkur koordinatlari (metre, parkur merkezi = dunya orijini):
+    Dikey yollar   (yol merkezi x): -50, -24, 18, 44   (yol genisligi ~6 m)
+    Yatay yollar   (yol merkezi y): -54, -32.5, -1, 31
+    Gobek (donel kavsak) yaklasik: (18, -1)
+    Sol ust uzanti (baslangic adayi): x=-50, y ~ 35..62
+    Park alani: x -47.3 .. -8.4, y 47.1 .. 62.4 (12 park yeri, y 56.4 .. 62)
+    Tunel: y=-32.5 yolu, x -19 .. 13
+
+  Yarisma sartnamesindeki Sekil 1 bu haritanin 90 derece saat yonunde
+  dondurulmus halidir: sekilde yukari = -X, saga = +Y.
+-->
+<sdf version="1.8">
+  <world name="robotaksi_parkur">
+
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <plugin filename="ignition-gazebo-physics-system" name="ignition::gazebo::systems::Physics"/>
+    <plugin filename="ignition-gazebo-user-commands-system" name="ignition::gazebo::systems::UserCommands"/>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system" name="ignition::gazebo::systems::SceneBroadcaster"/>
+    <plugin filename="ignition-gazebo-sensors-system" name="ignition::gazebo::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="ignition-gazebo-imu-system" name="ignition::gazebo::systems::Imu"/>
+
+    <scene>
+      <ambient>0.6 0.6 0.6 1</ambient>
+      <background>0.7 0.8 0.95 1</background>
+      <shadows>true</shadows>
+      <grid>false</grid>
+    </scene>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 50 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.4 0.3 -0.9</direction>
+    </light>
+
+    <!-- Zemin: tum carpisma buradan gelir -->
+    <model name="zemin">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>300 300</size></plane></geometry>
+          <surface>
+            <friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction>
+          </surface>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>300 300</size></plane></geometry>
+          <!-- parkur dokusunun kenarindaki cimle ayni renk (ayni doku yolu -> ayni ton) -->
+          <material>
+            <ambient>1 1 1 1</ambient>
+            <diffuse>1 1 1 1</diffuse>
+            <specular>0.05 0.05 0.05 1</specular>
+            <pbr>
+              <metal>
+                <albedo_map>model://parkur/materials/textures/cim.png</albedo_map>
+                <roughness>0.95</roughness>
+                <metalness>0.0</metalness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Yol agi + serit cizgileri (dokulu duzlem, zeminin 5 mm ustunde).
+         Doku: tools/generate_parkur_texture.py -->
+    <include>
+      <uri>model://parkur</uri>
+      <name>parkur</name>
+      <pose>0 0 0.005 0 0 0</pose>
+    </include>
+
+    <!--
+      Trafik isiklari. Faz sirasi: KIRMIZI -> KIRMIZI+SARI -> YESIL -> SARI
+      Sureler saniye (simulasyon zamani). offset ile isiklar birbirinden kaydirilir.
+      Durum ROS'ta: /traffic_lights/<isim>  (std_msgs/String: RED, RED_YELLOW, GREEN, YELLOW)
+    -->
+
+    <!-- Trafik isigi 1: x=-24 yolunda kuzeye giden seridi kontrol eder
+         (y=-32.5 kavsagindan once, yolun dogu kenarinda) -->
+    <include>
+      <uri>model://trafik_isigi_1</uri>
+      <name>trafik_isigi_1</name>
+      <pose>47.4248 -4.7312 0 0 0 0</pose>
+      <plugin filename="robotaksi_traffic_light" name="robotaksi_sim::TrafficLight">
+        <red_time>12</red_time>
+        <red_yellow_time>2</red_yellow_time>
+        <green_time>12</green_time>
+        <yellow_time>3</yellow_time>
+        <offset>0</offset>
+        <topic>/traffic_lights/trafik_isigi_1</topic>
+      </plugin>
+    </include>
+
+    <!-- Trafik isigi 2: y=-1 yolunda doguya giden seridi kontrol eder
+         (x=-24 kavsagindan once, yolun guney kenarinda) -->
+    <include>
+      <uri>model://trafik_isigi_2</uri>
+      <name>trafik_isigi_2</name>
+      <pose>-20.9866 25.4465 0 0 0 -1.5708</pose>
+      <plugin filename="robotaksi_traffic_light" name="robotaksi_sim::TrafficLight">
+        <red_time>12</red_time>
+        <red_yellow_time>2</red_yellow_time>
+        <green_time>12</green_time>
+        <yellow_time>3</yellow_time>
+        <offset>14</offset>
+        <topic>/traffic_lights/trafik_isigi_2</topic>
+      </plugin>
+    </include>
+
+    <!--
+      Durak tabelalari: her durak cebinin ic tarafindaki duz kenar seridinin ortasinda.
+      Levha yuzu cebe yaklasan araca doner (sagdan trafik):
+        durak_1: orta yolun (y=-1) kuzeyindeki cep -> batiya giden araclar, yuz +X
+        durak_2: alt yolun (y=-54) guneyindeki cep -> doguya giden araclar, yuz -X
+        durak_3: sag yolun (x=44) dogusundaki cep  -> kuzeye giden araclar, yuz -Y
+    -->
+    <include>
+      <uri>model://durak_tabelasi</uri>
+      <name>durak_1</name>
+      <pose>-7.23 7.55 0 0 0 1.5708</pose>
+    </include>
+    <include>
+      <uri>model://durak_tabelasi</uri>
+      <name>durak_2</name>
+      <pose>12.27 -62.12 0 0 0 -1.5708</pose>
+    </include>
+    <include>
+      <uri>model://durak_tabelasi</uri>
+      <name>durak_3</name>
+      <pose>52.79 -30.21 0 0 0 0</pose>
+    </include>
+
+    <!-- Tunel: y=-32.5 yolunun x=-24 ve x=18 kavsaklari arasindaki kismi (x -19 .. 13) -->
+    <include>
+      <uri>model://tunel</uri>
+      <name>tunel</name>
+      <pose>-3.0 -32.48 0 0 0 0</pose>
+    </include>
+
+    <!-- Parkurun dis cevresi: kirmizi-beyaz plastik dubalar (tools/generate_barriers.py) -->
+    <include>
+      <uri>model://duba_cevre</uri>
+      <name>duba_cevre</name>
+      <pose>0 0 0 0 0 0</pose>
+    </include>
+
+    <!-- Serit kapatan duba: baslangictan guneye giderken 1. yol agzi (y 26.8..34.6) ile
+         2. yol agzi (y -4.8..3.0) arasinda, sag seridin (bati yarisi) ortasinda, seride dik -->
+    <include>
+      <uri>model://duba</uri>
+      <name>duba_serit_kapama</name>
+      <pose>-51.65 14.9 0 0 0 0</pose>
+    </include>
+
+    <!-- YON TABELALARI BASLA (tools/generate_waypoints.py uretir; elle duzenleme) -->
+    <!-- WEND -> J1 seridi, J1 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_1</name><pose>-53.45 43.16 0 0 0 -3.1416</pose></include>
+    <!-- J1 -> J2 seridi, J2 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_2</name><pose>-53.45 11.60 0 0 0 -3.1416</pose></include>
+    <!-- J2 -> J3 seridi, J3 kavsagindan once: sola -->
+    <include><uri>model://tabela_soladon</uri><name>yon_tabela_3</name><pose>-53.45 -19.98 0 0 0 -3.1416</pose></include>
+    <!-- J3 -> J2 seridi, J2 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_4</name><pose>-46.93 -13.40 0 0 0 -0.0000</pose></include>
+    <!-- CBL -> J3 seridi, J3 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_5</name><pose>-46.93 -45.98 0 0 0 -0.0000</pose></include>
+    <!-- J1 -> J4 seridi, J4 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_6</name><pose>-36.66 27.40 0 0 0 -1.5708</pose></include>
+    <!-- J4 -> J9 seridi, J9 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_7</name><pose>5.37 27.40 0 0 0 -1.5708</pose></include>
+    <!-- J9 -> J4 seridi, J4 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_8</name><pose>-11.66 33.92 0 0 0 1.5708</pose></include>
+    <!-- CTR -> J9 seridi, J9 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_9</name><pose>30.37 33.92 0 0 0 1.5708</pose></include>
+    <!-- J2 -> J5 seridi, J5 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_10</name><pose>-36.66 -4.16 0 0 0 -1.5708</pose></include>
+    <!-- J5 -> J2 seridi, J2 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_11</name><pose>-37.69 2.36 0 0 0 1.5708</pose></include>
+    <!-- J5 -> RB seridi, RB kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_12</name><pose>-1.65 -4.15 0 0 0 -1.5703</pose></include>
+    <!-- RB -> J5 seridi, J5 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_13</name><pose>-11.66 2.37 0 0 0 1.5713</pose></include>
+    <!-- RB -> J12 seridi, J12 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_14</name><pose>31.89 -4.15 0 0 0 -1.5715</pose></include>
+    <!-- J12 -> RB seridi, RB kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_15</name><pose>37.35 2.36 0 0 0 1.5700</pose></include>
+    <!-- J3 -> J6 seridi, J6 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_16</name><pose>-36.66 -35.74 0 0 0 -1.5708</pose></include>
+    <!-- J6 -> J3 seridi, J3 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_17</name><pose>-37.69 -29.22 0 0 0 1.5708</pose></include>
+    <!-- J10 -> J13 seridi, J13 kavsagindan once: sola -->
+    <include><uri>model://tabela_soladon</uri><name>yon_tabela_18</name><pose>31.89 -35.74 0 0 0 -1.5708</pose></include>
+    <!-- J13 -> J10 seridi, J10 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_19</name><pose>30.37 -29.22 0 0 0 1.5708</pose></include>
+    <!-- CBL -> J7 seridi, J7 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_20</name><pose>-36.66 -56.95 0 0 0 -1.5708</pose></include>
+    <!-- J7 -> J11 seridi, J11 kavsagindan once: sola -->
+    <include><uri>model://tabela_soladon</uri><name>yon_tabela_21</name><pose>5.37 -56.95 0 0 0 -1.5708</pose></include>
+    <!-- J11 -> J7 seridi, J7 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_22</name><pose>-11.66 -50.43 0 0 0 1.5708</pose></include>
+    <!-- CBR -> J11 seridi, J11 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_23</name><pose>30.37 -50.43 0 0 0 1.5708</pose></include>
+    <!-- J4 -> J5 seridi, J5 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_24</name><pose>-27.42 11.60 0 0 0 -3.1416</pose></include>
+    <!-- J5 -> J4 seridi, J4 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_25</name><pose>-20.90 18.16 0 0 0 -0.0000</pose></include>
+    <!-- J5 -> J6 seridi, J6 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_26</name><pose>-27.42 -19.98 0 0 0 -3.1416</pose></include>
+    <!-- J6 -> J5 seridi, J5 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_27</name><pose>-20.90 -13.40 0 0 0 -0.0000</pose></include>
+    <!-- J6 -> J7 seridi, J7 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_28</name><pose>-27.42 -41.19 0 0 0 -3.1416</pose></include>
+    <!-- J7 -> J6 seridi, J6 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_29</name><pose>-20.90 -44.98 0 0 0 -0.0000</pose></include>
+    <!-- J9 -> RB seridi, RB kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_30</name><pose>14.60 18.62 0 0 0 3.1410</pose></include>
+    <!-- RB -> J9 seridi, J9 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_31</name><pose>21.12 18.16 0 0 0 -0.0006</pose></include>
+    <!-- RB -> J10 seridi, J10 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_32</name><pose>14.60 -19.98 0 0 0 -3.1410</pose></include>
+    <!-- J10 -> RB seridi, RB kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_33</name><pose>21.12 -20.38 0 0 0 0.0006</pose></include>
+    <!-- J10 -> J11 seridi, J11 kavsagindan once: saga -->
+    <include><uri>model://tabela_sagadon</uri><name>yon_tabela_34</name><pose>14.61 -41.19 0 0 0 -3.1416</pose></include>
+    <!-- J11 -> J10 seridi, J10 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_35</name><pose>21.13 -44.98 0 0 0 -0.0000</pose></include>
+    <!-- CTR -> J12 seridi, J12 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_36</name><pose>41.13 11.60 0 0 0 -3.1416</pose></include>
+    <!-- J12 -> J13 seridi, J13 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_37</name><pose>41.13 -19.98 0 0 0 -3.1416</pose></include>
+    <!-- J13 -> J12 seridi, J12 kavsagindan once: ileri -->
+    <include><uri>model://tabela_zileri</uri><name>yon_tabela_38</name><pose>47.65 -13.40 0 0 0 -0.0000</pose></include>
+    <!-- CBR -> J13 seridi, J13 kavsagindan once: sola -->
+    <include><uri>model://tabela_soladon</uri><name>yon_tabela_39</name><pose>47.65 -44.98 0 0 0 -0.0000</pose></include>
+    <!-- YON TABELALARI BITIS -->
+
+    <!-- Trafik isigi 3: ilk duzlukte (baslangictan guneye inen yol), son yol agzinin (J3, y=-32.5)
+         hemen onunde. Direk cevre dubalarinin disinda; kol guneye giden seridin ustune uzanir,
+         lambalar kuzeyden gelen araclara bakar. -->
+    <include>
+      <uri>model://trafik_isigi_1</uri>
+      <name>trafik_isigi_3</name>
+      <pose>-54.4 -26.5 0 0 0 3.1416</pose>
+      <plugin filename="robotaksi_traffic_light" name="robotaksi_sim::TrafficLight">
+        <red_time>12</red_time>
+        <red_yellow_time>2</red_yellow_time>
+        <green_time>12</green_time>
+        <yellow_time>3</yellow_time>
+        <offset>7</offset>
+        <topic>/traffic_lights/trafik_isigi_3</topic>
+      </plugin>
+    </include>
+
+    <!--
+      Yaya gecitleri (yarisma sekline gore):
+        yaya_gecidi_1: bati yol (x=-50.19), J3 kavsagi ile sol alt kose arasi, y=-43.66
+        yaya_gecidi_2: otoparka giden kisa yol (x=-11.33), y=43.35
+      Her gecitte karsiya gecip bekleyip geri donen bir yaya (actor, sadece gorsel - lidar ve
+      kamera gorur, carpisma yok) ve iki yanda o yondeki araclara donuk yaya gecidi tabelasi.
+      Yaya modeli: Gazebo Fuel Mingfei/actor (ilk acilista indirilir, sonra onbellekten).
+    -->
+    <include>
+      <uri>model://yaya_gecidi</uri>
+      <name>yaya_gecidi_1</name>
+      <pose>-50.19 -43.66 0.006 0 0 0</pose>
+    </include>
+    <include>
+      <uri>model://yaya_gecidi</uri>
+      <name>yaya_gecidi_2</name>
+      <pose>-11.33 43.35 0.006 0 0 0</pose>
+    </include>
+    <include><uri>model://tabela_yayagecidi</uri><name>yaya_tabela_1a</name><pose>-53.45 -43.66 0 0 0 3.1416</pose></include>
+    <include><uri>model://tabela_yayagecidi</uri><name>yaya_tabela_1b</name><pose>-46.93 -43.66 0 0 0 0.0000</pose></include>
+    <include><uri>model://tabela_yayagecidi</uri><name>yaya_tabela_2a</name><pose>-14.59 43.35 0 0 0 3.1416</pose></include>
+    <include><uri>model://tabela_yayagecidi</uri><name>yaya_tabela_2b</name><pose>-8.07 43.35 0 0 0 0.0000</pose></include>
+
+    <actor name="yaya_1">
+      <skin><filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/1/files/meshes/walk.dae</filename><scale>1.0</scale></skin>
+      <animation name="yurume">
+        <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/1/files/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="yurume">
+          <waypoint><time>0.00</time><pose>-53.15 -43.40 1.0 0 0 0.0000</pose></waypoint>
+          <waypoint><time>5.77</time><pose>-47.00 -43.40 1.0 0 0 0.0000</pose></waypoint>
+          <waypoint><time>9.77</time><pose>-47.00 -43.40 1.0 0 0 0.0000</pose></waypoint>
+          <waypoint><time>10.37</time><pose>-47.00 -43.40 1.0 0 0 3.1416</pose></waypoint>
+          <waypoint><time>16.15</time><pose>-53.15 -43.40 1.0 0 0 3.1416</pose></waypoint>
+          <waypoint><time>20.15</time><pose>-53.15 -43.40 1.0 0 0 3.1416</pose></waypoint>
+          <waypoint><time>20.75</time><pose>-53.15 -43.40 1.0 0 0 0.0000</pose></waypoint>
+        </trajectory>
+      </script>
+    </actor>
+    <actor name="yaya_2">
+      <skin><filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/1/files/meshes/walk.dae</filename><scale>1.0</scale></skin>
+      <animation name="yurume">
+        <filename>https://fuel.gazebosim.org/1.0/Mingfei/models/actor/1/files/meshes/walk.dae</filename>
+        <scale>1.0</scale>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>5.0</delay_start>
+        <auto_start>true</auto_start>
+        <trajectory id="0" type="yurume">
+          <waypoint><time>0.00</time><pose>-14.40 43.60 1.0 0 0 0.0000</pose></waypoint>
+          <waypoint><time>5.59</time><pose>-8.40 43.60 1.0 0 0 0.0000</pose></waypoint>
+          <waypoint><time>9.59</time><pose>-8.40 43.60 1.0 0 0 0.0000</pose></waypoint>
+          <waypoint><time>10.19</time><pose>-8.40 43.60 1.0 0 0 3.1416</pose></waypoint>
+          <waypoint><time>15.78</time><pose>-14.40 43.60 1.0 0 0 3.1416</pose></waypoint>
+          <waypoint><time>19.78</time><pose>-14.40 43.60 1.0 0 0 3.1416</pose></waypoint>
+          <waypoint><time>20.38</time><pose>-14.40 43.60 1.0 0 0 0.0000</pose></waypoint>
+        </trajectory>
+      </script>
+    </actor>
+
+  </world>
+</sdf>

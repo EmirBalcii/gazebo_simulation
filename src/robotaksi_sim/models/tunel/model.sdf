@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<!--
+  Tunel. Orijin: zemin seviyesinde tunel ortasi. Yol X yonunde gecer.
+  Ic olculer: 32.0 m uzunluk, 6.84 m genislik, 3.0 m yukseklik.
+  Iki girisin ustunde "TUNEL" tabelasi.
+-->
+<sdf version="1.8">
+  <model name="tunel">
+    <static>true</static>
+    <link name="link">
+      <visual name="duvar_sol">
+        <pose>0 3.570 1.500 0 0 0</pose>
+        <geometry><box><size>32.0 0.3 3.0</size></box></geometry>
+        <material><ambient>0.08 0.12 0.45 1</ambient><diffuse>0.12 0.18 0.62 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <collision name="duvar_sol">
+        <pose>0 3.570 1.500 0 0 0</pose>
+        <geometry><box><size>32.0 0.3 3.0</size></box></geometry>
+      </collision>
+      <visual name="ic_kaplama_sol">
+        <pose>0 3.414 1.500 0 0 0</pose>
+        <geometry><box><size>31.98 0.01 2.98</size></box></geometry>
+        <material><ambient>0.35 0.35 0.36 1</ambient><diffuse>0.55 0.55 0.56 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="duvar_sag">
+        <pose>0 -3.570 1.500 0 0 0</pose>
+        <geometry><box><size>32.0 0.3 3.0</size></box></geometry>
+        <material><ambient>0.08 0.12 0.45 1</ambient><diffuse>0.12 0.18 0.62 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <collision name="duvar_sag">
+        <pose>0 -3.570 1.500 0 0 0</pose>
+        <geometry><box><size>32.0 0.3 3.0</size></box></geometry>
+      </collision>
+      <visual name="ic_kaplama_sag">
+        <pose>0 -3.414 1.500 0 0 0</pose>
+        <geometry><box><size>31.98 0.01 2.98</size></box></geometry>
+        <material><ambient>0.35 0.35 0.36 1</ambient><diffuse>0.55 0.55 0.56 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="tavan">
+        <pose>0 0 3.125 0 0 0</pose>
+        <geometry><box><size>32.0 7.44 0.25</size></box></geometry>
+        <material><ambient>0.08 0.12 0.45 1</ambient><diffuse>0.12 0.18 0.62 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <collision name="tavan">
+        <pose>0 0 3.125 0 0 0</pose>
+        <geometry><box><size>32.0 7.44 0.25</size></box></geometry>
+      </collision>
+      <visual name="tavan_ic">
+        <pose>0 0 2.995 0 0 0</pose>
+        <geometry><box><size>31.98 6.82 0.01</size></box></geometry>
+        <material><ambient>0.35 0.35 0.36 1</ambient><diffuse>0.55 0.55 0.56 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <visual name="tabela_dogu">
+        <pose>15.900 0 3.550 0 0 0</pose>
+        <geometry><box><size>0.2 7.44 0.6</size></box></geometry>
+        <material><ambient>0.08 0.12 0.45 1</ambient><diffuse>0.12 0.18 0.62 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <collision name="tabela_dogu">
+        <pose>15.900 0 3.550 0 0 0</pose>
+        <geometry><box><size>0.2 7.44 0.6</size></box></geometry>
+      </collision>
+      <visual name="yazi_dogu">
+        <pose>16.005 0 3.550 1.5708 0 1.5708</pose>
+        <geometry><plane><normal>0 0 1</normal><size>7.34 0.54</size></plane></geometry>
+        <material>
+          <ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.1 0.1 0.1 1</specular>
+          <pbr><metal>
+            <albedo_map>model://tunel/materials/textures/tunel_yazi.png</albedo_map>
+            <roughness>0.6</roughness><metalness>0.0</metalness>
+          </metal></pbr>
+        </material>
+      </visual>
+      <visual name="tabela_bati">
+        <pose>-15.900 0 3.550 0 0 0</pose>
+        <geometry><box><size>0.2 7.44 0.6</size></box></geometry>
+        <material><ambient>0.08 0.12 0.45 1</ambient><diffuse>0.12 0.18 0.62 1</diffuse><specular>0.1 0.1 0.1 1</specular></material>
+      </visual>
+      <collision name="tabela_bati">
+        <pose>-15.900 0 3.550 0 0 0</pose>
+        <geometry><box><size>0.2 7.44 0.6</size></box></geometry>
+      </collision>
+      <visual name="yazi_bati">
+        <pose>-16.005 0 3.550 1.5708 0 -1.5708</pose>
+        <geometry><plane><normal>0 0 1</normal><size>7.34 0.54</size></plane></geometry>
+        <material>
+          <ambient>1 1 1 1</ambient><diffuse>1 1 1 1</diffuse><specular>0.1 0.1 0.1 1</specular>
+          <pbr><metal>
+            <albedo_map>model://tunel/materials/textures/tunel_yazi.png</albedo_map>
+            <roughness>0.6</roughness><metalness>0.0</metalness>
+          </metal></pbr>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

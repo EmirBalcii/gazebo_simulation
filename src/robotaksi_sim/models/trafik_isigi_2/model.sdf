@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!--
+  L direkli trafik isigi. Kolda ve direkte birer 3 lambali sinyal kafasi.
+  Orijin: direk tabani. Kol -X yonune uzanir, lambalar -Y yonune bakar
+  (yani isik, -Y tarafindan gelen araclara gorunur).
+  Lambalarin yanip sonmesi icin dunya dosyasinda bu modele
+  robotaksi_sim::TrafficLight eklentisi eklenir.
+-->
+<sdf version="1.8">
+  <model name="trafik_isigi_2">
+    <static>true</static>
+    <link name="direk">
+      <visual name="visual">
+        <geometry>
+          <mesh><uri>model://trafik_isigi_2/meshes/trafik_isigi_2.stl</uri></mesh>
+        </geometry>
+        <material>
+          <ambient>0.35 0.36 0.38 1</ambient>
+          <diffuse>0.55 0.56 0.58 1</diffuse>
+          <specular>0.4 0.4 0.4 1</specular>
+        </material>
+      </visual>
+      <collision name="collision">
+        <geometry>
+          <mesh><uri>model://trafik_isigi_2/meshes/trafik_isigi_2.stl</uri></mesh>
+        </geometry>
+      </collision>
+    </link>
+
+    <!-- Ana sinyal: kolun ustunde, seridin uzerinde -->
+    <include>
+      <uri>model://sinyal_basi</uri>
+      <name>kafa_kol</name>
+      <pose>-1.75 -0.065 4.0 0 0 0</pose>
+    </include>
+
+    <!-- Tekrarlayici sinyal: direkte, surucu/kamera hizasina yakin -->
+    <include>
+      <uri>model://sinyal_basi</uri>
+      <name>kafa_direk</name>
+      <pose>0 -0.065 2.46 0 0 0</pose>
+    </include>
+  </model>
+</sdf>

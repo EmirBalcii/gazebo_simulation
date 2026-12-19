@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<!--
+  Yaya gecidi tabelasi (mavi kare, beyaz ucgen icinde yaya ve zebra cizgileri).
+  Orijin: direk tabani. Levhanin yuzu -Y yonune bakar (o yondeki araclara gorunur).
+  Levha 60 x 60 cm, alt kenari 2.0 m yukseklikte.
+-->
+<sdf version="1.8">
+  <model name="tabela_yayagecidi">
+    <static>true</static>
+    <link name="link">
+      <!-- direk -->
+      <visual name="direk">
+        <pose>0 0 1.3 0 0 0</pose>
+        <geometry><cylinder><radius>0.03</radius><length>2.6</length></cylinder></geometry>
+        <material>
+          <ambient>0.4 0.4 0.42 1</ambient>
+          <diffuse>0.6 0.6 0.62 1</diffuse>
+          <specular>0.4 0.4 0.4 1</specular>
+        </material>
+      </visual>
+      <collision name="direk">
+        <pose>0 0 1.3 0 0 0</pose>
+        <geometry><cylinder><radius>0.03</radius><length>2.6</length></cylinder></geometry>
+      </collision>
+      <!-- levha govdesi (arka yuz gri) -->
+      <visual name="levha">
+        <pose>0 -0.045 2.3 0 0 0</pose>
+        <geometry><box><size>0.6 0.02 0.6</size></box></geometry>
+        <material>
+          <ambient>0.45 0.45 0.47 1</ambient>
+          <diffuse>0.6 0.6 0.62 1</diffuse>
+          <specular>0.2 0.2 0.2 1</specular>
+        </material>
+      </visual>
+      <collision name="levha">
+        <pose>0 -0.045 2.3 0 0 0</pose>
+        <geometry><box><size>0.6 0.02 0.6</size></box></geometry>
+      </collision>
+      <!-- levha yuzu (doku) -->
+      <visual name="yuz">
+        <pose>0 -0.056 2.3 1.5708 0 0</pose>
+        <geometry><plane><normal>0 0 1</normal><size>0.6 0.6</size></plane></geometry>
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+          <specular>0.1 0.1 0.1 1</specular>
+          <pbr>
+            <metal>
+              <albedo_map>model://tabela_yayagecidi/materials/textures/yayagecidi.png</albedo_map>
+              <!-- gercek levhalar isigi geri yansitir -->
+              <emissive_map>model://tabela_yayagecidi/materials/textures/yayagecidi.png</emissive_map>
+              <roughness>0.5</roughness>
+              <metalness>0.0</metalness>
+            </metal>
+          </pbr>
+        </material>
+      </visual>
+      <!-- direge baglanti kelepceleri -->
+      <visual name="kelepce_ust">
+        <pose>0 -0.02 2.5 0 0 0</pose>
+        <geometry><box><size>0.08 0.05 0.03</size></box></geometry>
+        <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
+      </visual>
+      <visual name="kelepce_alt">
+        <pose>0 -0.02 2.1 0 0 0</pose>
+        <geometry><box><size>0.08 0.05 0.03</size></box></geometry>
+        <material><ambient>0.3 0.3 0.3 1</ambient><diffuse>0.4 0.4 0.4 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

@@ -1,0 +1,10 @@
+# Simulasyona ozel serit takip ayarlari.
+# Su an BOS: simulasyondaki kamera (tavanda 15 cm ayak, 15 derece egim) gercek aractaki
+# goruntuye uydugu icin koddaki gercek arac varsayilanlari (ROI, esik) kullaniliyor.
+# Kamera yerlesimini degistirirsen buraya roi_x1..roi_y8, lower_mul_x10, upper_mul_x10
+# parametrelerini yazarak simulasyon icin ezebilirsin. Ornek:
+#   lane_following_node:
+#     ros__parameters:
+#       lower_mul_x10: 75
+lane_following_node:
+  ros__parameters: {}

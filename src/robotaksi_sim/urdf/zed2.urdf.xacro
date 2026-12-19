@@ -1,0 +1,268 @@
+<?xml version="1.0"?>
+<!--
+  Stereolabs ZED 2 simulasyonu (Ignition Gazebo Fortress)
+
+  Frame isimleri zed-ros2-wrapper ile aynidir (camera_name = "zed"):
+    zed_camera_link                   montaj cercevesi (STL govdesi)
+    zed_camera_center                 kamera merkezi
+    zed_left_camera_frame             sol kamera (X ileri)
+    zed_left_camera_optical_frame     sol kamera optik (Z ileri)  <- rgb / depth
+    zed_right_camera_frame            sag kamera
+    zed_right_camera_optical_frame
+    zed_imu_link                      ZED 2'nin dahili IMU'su
+
+  Gazebo sensorleri:
+    sol  : rgbd_camera  -> renkli goruntu + derinlik (sol kameraya kayitli, "depth_registered")
+    sag  : camera       -> renkli goruntu
+    bulut: depth_camera -> nokta bulutu (zed_left_camera_frame, X ileri; wrapper gibi)
+    imu  : imu
+  ROS topic isimleri launch dosyasindaki kopru ile wrapper isimlerine cevrilir
+  (/zed/zed_node/rgb/image_rect_color ...).
+
+  Gercek ZED 2: 120 mm baz cizgisi, HD720 rektifiye goruntude fx ~ 527 px (~102 derece yatay).
+  Gazebo kameralari ideal igne delikli kameradir: goruntuler zaten "rektifiye".
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Ortak kamera ayarlari -->
+  <xacro:macro name="zed2_camera_body" params="w h hfov">
+    <horizontal_fov>${hfov}</horizontal_fov>
+    <image>
+      <width>${w}</width>
+      <height>${h}</height>
+      <format>R8G8B8</format>
+    </image>
+    <clip>
+      <near>0.1</near>
+      <far>100.0</far>
+    </clip>
+  </xacro:macro>
+
+  <!--
+    Montaj: xyz = ayagin araca baglandigi nokta (tavan yuzeyi).
+    mast: ayak uzunlugu [m] (tavan -> kamera alt yuzu). Kayar eklem: zed_height_joint (Z).
+    tilt: kameranin asagi egimi [rad]. Doner eklem: zed_tilt_joint (Y), pozitif = asagi.
+    Gazebo'daki eklem pozisyon kontrolculeri simulasyon acilinca kamerayi bu degerlere
+    getirir ve orada tutar. Calisirken degistirmek icin:
+      ros2 topic pub /zed_tilt/command std_msgs/msg/Float64 "{data: 0.5}"     (radyan)
+      ros2 topic pub /zed_height/command std_msgs/msg/Float64 "{data: 0.20}"  (metre)
+    ya da kaydirmali pencere:  ros2 run robotaksi_sim kamera_aci_ayar.py
+  -->
+  <xacro:macro name="zed2" params="parent xyz rpy:='0 0 0' mesh tilt:=0.0 mast:=0.15
+                                   width:=1280 height:=720 fps:=15
+                                   hfov:=1.7605 baseline:=0.12
+                                   cloud_width:=640 cloud_height:=360 cloud_fps:=10
+                                   imu_rate:=200">
+
+    <!-- Montaj noktasi (sabit, tavan yuzeyi) -->
+    <joint name="zed_mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="zed_mount"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+    <link name="zed_mount"/>
+
+    <!-- Yukseklik eklemi: konum = ayak uzunlugu. zed_lift cercevesi kamera merkezinde
+         (ayak ustu + kamera yarim yuksekligi 0.02 m). -->
+    <joint name="zed_height_joint" type="prismatic">
+      <parent link="zed_mount"/>
+      <child link="zed_lift"/>
+      <origin xyz="0 0 0.02" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="0.0" upper="0.60" effort="200" velocity="0.5"/>
+      <dynamics damping="5.0" friction="0.0"/>
+    </joint>
+    <link name="zed_lift">
+      <!-- Ayak: kameranin altindan asagi uzanan boru; tavanin icine giren kismi gorunmez,
+           bu yuzden yukseklik degisince boyu degisiyormus gibi gorunur. -->
+      <visual>
+        <origin xyz="0 0 ${-0.02 - 0.40}" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.015" length="0.80"/></geometry>
+        <material name="metal_ayak"><color rgba="0.55 0.56 0.58 1"/></material>
+      </visual>
+      <inertial>
+        <mass value="0.3"/>
+        <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.0001"/>
+      </inertial>
+    </link>
+
+    <!-- Egim eklemi: pozitif aci = asagi bakar -->
+    <joint name="zed_tilt_joint" type="revolute">
+      <parent link="zed_lift"/>
+      <child link="zed_camera_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-0.35" upper="1.40" effort="50" velocity="2.0"/>
+      <dynamics damping="0.5" friction="0.0"/>
+    </joint>
+
+    <gazebo>
+      <plugin filename="ignition-gazebo-joint-position-controller-system"
+              name="ignition::gazebo::systems::JointPositionController">
+        <joint_name>zed_tilt_joint</joint_name>
+        <topic>/zed_tilt/command</topic>
+        <initial_position>${tilt}</initial_position>
+        <use_velocity_commands>true</use_velocity_commands>
+        <p_gain>8.0</p_gain>
+        <cmd_max>1.5</cmd_max>
+        <cmd_min>-1.5</cmd_min>
+      </plugin>
+      <plugin filename="ignition-gazebo-joint-position-controller-system"
+              name="ignition::gazebo::systems::JointPositionController">
+        <joint_name>zed_height_joint</joint_name>
+        <topic>/zed_height/command</topic>
+        <initial_position>${mast}</initial_position>
+        <use_velocity_commands>true</use_velocity_commands>
+        <p_gain>8.0</p_gain>
+        <cmd_max>0.5</cmd_max>
+        <cmd_min>-0.5</cmd_min>
+      </plugin>
+    </gazebo>
+    <link name="zed_camera_link">
+      <visual>
+        <geometry><mesh filename="${mesh}"/></geometry>
+        <material name="sensor_siyah"/>
+      </visual>
+      <collision>
+        <geometry><box size="0.10 0.38 0.04"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.17"/>
+        <inertia ixx="0.0002" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0002"/>
+      </inertial>
+    </link>
+
+    <joint name="zed_camera_center_joint" type="fixed">
+      <parent link="zed_camera_link"/>
+      <child link="zed_camera_center"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+    <link name="zed_camera_center"/>
+
+    <!-- Lensler govdenin on yuzunde (STL derinligi 0.10 m) -->
+    <joint name="zed_left_camera_joint" type="fixed">
+      <parent link="zed_camera_center"/>
+      <child link="zed_left_camera_frame"/>
+      <origin xyz="0.05 ${baseline / 2} 0" rpy="0 0 0"/>
+    </joint>
+    <link name="zed_left_camera_frame"/>
+    <joint name="zed_left_camera_optical_joint" type="fixed">
+      <parent link="zed_left_camera_frame"/>
+      <child link="zed_left_camera_optical_frame"/>
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <link name="zed_left_camera_optical_frame"/>
+
+    <joint name="zed_right_camera_joint" type="fixed">
+      <parent link="zed_camera_center"/>
+      <child link="zed_right_camera_frame"/>
+      <origin xyz="0.05 ${-baseline / 2} 0" rpy="0 0 0"/>
+    </joint>
+    <link name="zed_right_camera_frame"/>
+    <joint name="zed_right_camera_optical_joint" type="fixed">
+      <parent link="zed_right_camera_frame"/>
+      <child link="zed_right_camera_optical_frame"/>
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <link name="zed_right_camera_optical_frame"/>
+
+    <joint name="zed_imu_joint" type="fixed">
+      <parent link="zed_camera_center"/>
+      <child link="zed_imu_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+    <link name="zed_imu_link"/>
+
+    <!-- Sol: renkli + derinlik -->
+    <gazebo reference="zed_left_camera_frame">
+      <sensor name="zed_left" type="rgbd_camera">
+        <topic>zed/left</topic>
+        <ignition_frame_id>zed_left_camera_optical_frame</ignition_frame_id>
+        <update_rate>${fps}</update_rate>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <camera>
+          <xacro:zed2_camera_body w="${width}" h="${height}" hfov="${hfov}"/>
+          <depth_camera>
+            <clip>
+              <near>0.3</near>    <!-- ZED 2 derinlik araligi 0.3 - 20 m -->
+              <far>20.0</far>
+            </clip>
+          </depth_camera>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.007</stddev>
+          </noise>
+        </camera>
+      </sensor>
+    </gazebo>
+
+    <!-- Sag: renkli -->
+    <gazebo reference="zed_right_camera_frame">
+      <sensor name="zed_right" type="camera">
+        <topic>zed/right/image</topic>
+        <ignition_frame_id>zed_right_camera_optical_frame</ignition_frame_id>
+        <update_rate>${fps}</update_rate>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <camera>
+          <xacro:zed2_camera_body w="${width}" h="${height}" hfov="${hfov}"/>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.007</stddev>
+          </noise>
+        </camera>
+      </sensor>
+    </gazebo>
+
+    <!-- Nokta bulutu: ayri, daha dusuk cozunurluklu derinlik kamerasi.
+         Gazebo nokta bulutu X-ileri cercevededir; wrapper da bulutu
+         zed_left_camera_frame'de yayinlar. -->
+    <gazebo reference="zed_left_camera_frame">
+      <sensor name="zed_cloud" type="depth_camera">
+        <topic>zed/cloud</topic>
+        <ignition_frame_id>zed_left_camera_frame</ignition_frame_id>
+        <update_rate>${cloud_fps}</update_rate>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <camera>
+          <horizontal_fov>${hfov}</horizontal_fov>
+          <image>
+            <width>${cloud_width}</width>
+            <height>${cloud_height}</height>
+            <format>R_FLOAT32</format>
+          </image>
+          <clip>
+            <near>0.3</near>
+            <far>20.0</far>
+          </clip>
+        </camera>
+      </sensor>
+    </gazebo>
+
+    <!-- ZED 2 dahili IMU -->
+    <gazebo reference="zed_imu_link">
+      <sensor name="zed_imu" type="imu">
+        <topic>zed/imu</topic>
+        <ignition_frame_id>zed_imu_link</ignition_frame_id>
+        <update_rate>${imu_rate}</update_rate>
+        <always_on>true</always_on>
+        <imu>
+          <angular_velocity>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x><noise type="gaussian"><mean>0</mean><stddev>0.02</stddev></noise></x>
+            <y><noise type="gaussian"><mean>0</mean><stddev>0.02</stddev></noise></y>
+            <z><noise type="gaussian"><mean>0</mean><stddev>0.02</stddev></noise></z>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+    </gazebo>
+
+  </xacro:macro>
+</robot>
